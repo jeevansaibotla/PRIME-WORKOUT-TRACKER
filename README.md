@@ -8,7 +8,7 @@ PRIME is a local-first workout companion for planning weekly training, guiding a
 
 See the [GitHub publishing guide](docs/GITHUB_PUBLISHING.md) to enable the demo and automate signed APK releases.
 
-> **Application ID:** `com.ironpride.prime` · **Version:** `1.0.2` · **Target SDK:** 36
+> **Application ID:** `com.ironpride.prime` · **Version:** `1.0.3` · **Target SDK:** 36
 > Screenshots use synthetic sample workout data for documentation. Sample athlete data is not bundled into the app's default profile.
 
 ## Screenshots
@@ -63,7 +63,9 @@ The native, resizable widget presents the scheduled workout on training days and
 
 ### Weekly planning and PRIME Coach
 
-- Edit the seven-day split: training/rest-day status, workout name, focus and exercise list. The same local plan informs the Home screen and Calendar.
+- Create and keep multiple named seven-day splits, such as a regular-week plan and a vacation plan. Copy the active schedule, edit each plan independently, and switch between them without overwriting the others.
+- The active split drives the Home screen, Calendar, planned workouts and plan feedback. Switching is paused during an active workout so its exercise log stays matched to the schedule used to start it; completed workout history remains unchanged.
+- Edit each split day’s training/rest status, workout name, focus and exercise list.
 - The Plan page's **Coach workout builder** asks seven selection-based questions about training goal, experience, weekly frequency, session duration, equipment, focus and movement limits.
 - Review a locally generated workout draft, then replace or append it to the selected split day. Other days are preserved.
 - PRIME Coach's regular chat works offline with responses grounded in local plan and training context. An optional Gemini connection can be configured with the user's own API key.
@@ -80,6 +82,7 @@ The native, resizable widget presents the scheduled workout on training days and
 ### Stats and progress
 
 - The **Stats** page includes Muscle Balance, Fatigue and Strength sections with selectable time windows, body maps, target-muscle cards and values derived from logged training.
+- Target-muscle cards focus on the major muscle groups and break out side delts and rear delts; smaller groups such as obliques are left out of this overview.
 - Front/back target maps distinguish posterior muscles including back/lats, traps and lower back.
 - **Progress** remains separate from Stats, with logged body-weight history, volume trends and training summaries.
 - **Calendar** shows scheduled training and recovery; **History** provides access to logged sessions.
@@ -133,6 +136,10 @@ npm run build
 npx tsc --noEmit
 npm run lint
 ```
+
+### Deploy the browser demo with GitHub Pages
+
+The repository includes a **Deploy browser demo** GitHub Actions workflow. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. Once the workflow is enabled, pushes to `main` or `master` build and deploy the browser app automatically. See [`docs/GITHUB_PUBLISHING.md`](docs/GITHUB_PUBLISHING.md) for setup details and the live demo URL.
 
 ## Build an Android APK
 

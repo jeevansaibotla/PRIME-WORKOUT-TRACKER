@@ -11,6 +11,7 @@ import {
   type GymData,
   type Session,
   type WeightEntry,
+  type WorkoutPlan,
 } from "@/lib/gym-store";
 
 type Ctx = {
@@ -18,6 +19,10 @@ type Ctx = {
   hydrated: boolean;
   updatePlan: (dayIndex: number, split: DaySplit) => void;
   savePlan: (plan: DaySplit[]) => void;
+  createPlan: (name: string, plan?: DaySplit[]) => string;
+  selectPlan: (id: string) => void;
+  renamePlan: (id: string, name: string) => void;
+  deletePlan: (id: string) => void;
   addSession: (session: Session) => void;
   updateProfile: (patch: Partial<GymData["profile"]>) => void;
   addWeightEntry: (entry: WeightEntry) => void;
@@ -54,7 +59,8 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
   // one. That was the cause of the "done" tick / % complete not sticking.
   const persist = useCallback((next: GymData | ((prev: GymData) => GymData)) => {
     setData((prev) => {
-      const resolved = typeof next === "function" ? (next as (prev: GymData) => GymData)(prev) : next;
+      const resolved =
+        typeof next === "function" ? (next as (prev: GymData) => GymData)(prev) : next;
       saveData(resolved);
       return resolved;
     });
@@ -64,9 +70,71 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
     () => ({
       data,
       hydrated,
-      updatePlan: (dayIndex, split) =>
-        persist({ ...data, plan: data.plan.map((d, i) => (i === dayIndex ? split : d)) }),
-      savePlan: (plan) => persist({ ...data, plan }),
+      updatePlan: (dayIndex, split) => {
+        const plan = data.plan.map((d, i) => (i === dayIndex ? split : d));
+        const activePlanId = data.activePlanId ?? "default";
+        const plans = (
+          data.plans ?? [{ id: activePlanId, name: "Standard split", plan: data.plan }]
+        ).map((item) => (item.id === activePlanId ? { ...item, plan } : item));
+        persist({ ...data, plan, plans, activePlanId });
+      },
+      savePlan: (plan) => {
+        const activePlanId = data.activePlanId ?? "default";
+        const plans = (
+          data.plans ?? [{ id: activePlanId, name: "Standard split", plan: data.plan }]
+        ).map((item) => (item.id === activePlanId ? { ...item, plan } : item));
+        persist({ ...data, plan, plans, activePlanId });
+      },
+      createPlan: (name, source = data.plan) => {
+        const id = uid();
+        const item: WorkoutPlan = {
+          id,
+          name: name.trim() || "New split",
+          plan: source.map((day) => ({
+            ...day,
+            exercises: day.exercises.map((exercise) => ({ ...exercise, id: uid() })),
+          })),
+        };
+        persist((prev) => ({
+          ...prev,
+          plans: [
+            ...(prev.plans ?? [
+              { id: prev.activePlanId ?? "default", name: "Standard split", plan: prev.plan },
+            ]),
+            item,
+          ],
+        }));
+        return id;
+      },
+      selectPlan: (id) =>
+        persist((prev) => {
+          if (prev.activeSession) return prev;
+          const plans = prev.plans ?? [
+            { id: prev.activePlanId ?? "default", name: "Standard split", plan: prev.plan },
+          ];
+          const selected = plans.find((item) => item.id === id);
+          return selected
+            ? { ...prev, plan: selected.plan, activePlanId: selected.id, plans }
+            : prev;
+        }),
+      renamePlan: (id, name) =>
+        persist((prev) => {
+          const plans = (prev.plans ?? []).map((item) =>
+            item.id === id ? { ...item, name: name.trim() || item.name } : item,
+          );
+          return { ...prev, plans };
+        }),
+      deletePlan: (id) =>
+        persist((prev) => {
+          const plans = prev.plans ?? [];
+          if (plans.length <= 1) return prev;
+          const remaining = plans.filter((item) => item.id !== id);
+          if (prev.activePlanId !== id) return { ...prev, plans: remaining };
+          const nextActive = remaining[0];
+          return nextActive
+            ? { ...prev, plans: remaining, activePlanId: nextActive.id, plan: nextActive.plan }
+            : prev;
+        }),
       addSession: (session) => persist({ ...data, sessions: [session, ...data.sessions] }),
       updateProfile: (patch) => persist({ ...data, profile: { ...data.profile, ...patch } }),
       addWeightEntry: (entry) =>
@@ -114,7 +182,27 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
           sessions: [session, ...prev.sessions],
         })),
       cancelWorkout: () => persist((prev) => clearActiveSession(prev)),
-      replaceData: (next) => persist({ ...defaultData(), ...next, profile: { ...defaultData().profile, ...(next.profile ?? {}) }, plan: next.plan?.length === 7 ? next.plan : defaultData().plan, sessions: Array.isArray(next.sessions) ? next.sessions : [], custom: Array.isArray(next.custom) ? next.custom : [], weightHistory: Array.isArray(next.weightHistory) ? next.weightHistory : [] }),
+      replaceData: (next) =>
+        persist({
+          ...defaultData(),
+          ...next,
+          profile: { ...defaultData().profile, ...(next.profile ?? {}) },
+          plan: next.plan?.length === 7 ? next.plan : defaultData().plan,
+          plans:
+            Array.isArray(next.plans) && next.plans.length
+              ? next.plans
+              : [
+                  {
+                    id: next.activePlanId ?? "default",
+                    name: "Standard split",
+                    plan: next.plan?.length === 7 ? next.plan : defaultData().plan,
+                  },
+                ],
+          activePlanId: next.activePlanId ?? "default",
+          sessions: Array.isArray(next.sessions) ? next.sessions : [],
+          custom: Array.isArray(next.custom) ? next.custom : [],
+          weightHistory: Array.isArray(next.weightHistory) ? next.weightHistory : [],
+        }),
       reset: () => persist(defaultData()),
     }),
     [data, hydrated, persist],
@@ -122,7 +210,6 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
 
   return <GymContext.Provider value={value}>{children}</GymContext.Provider>;
 }
-
 
 export function useGym() {
   const ctx = useContext(GymContext);

@@ -39,6 +39,20 @@ const LOWER_BODY_MUSCLES = new Set<MuscleKey>([
   "tibialis",
 ]);
 
+const TARGET_MUSCLES: MuscleKey[] = [
+  "trapezius",
+  "deltoids",
+  "chest",
+  "upper-back",
+  "biceps",
+  "triceps",
+  "abs",
+  "lower-back",
+  "gluteal",
+  "quadriceps",
+  "hamstring",
+  "calves",
+];
 const MUSCLES: MuscleKey[] = [
   "trapezius",
   "deltoids",
@@ -514,7 +528,92 @@ export function MuscleBalance({
             <span className="text-[10px] text-muted-foreground">Tap to highlight</span>
           </div>
           <div className="muscle-target-grid mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {stats.map(renderTargetCard)}
+            {TARGET_MUSCLES.map((key) => {
+              const stat = stats.find((item) => item.key === key)!;
+              if (key !== "deltoids") return renderTargetCard(stat);
+              const rangedSessions = sessions.filter((session) => isInRange(session.date, range));
+              const deltExercises = rangedSessions.flatMap((session) =>
+                session.exercises
+                  .filter((exercise) =>
+                    /lateral raise|side delt|side deltoid/i.test(
+                      `${exercise.name} ${exercise.muscle}`,
+                    ),
+                  )
+                  .flatMap((exercise) => exercise.sets.filter((set) => set.done).map(() => 1)),
+              );
+              const rearExercises = rangedSessions.flatMap((session) =>
+                session.exercises
+                  .filter((exercise) =>
+                    /rear delt|reverse fly|face pull|rear deltoid/i.test(
+                      `${exercise.name} ${exercise.muscle}`,
+                    ),
+                  )
+                  .flatMap((exercise) => exercise.sets.filter((set) => set.done).map(() => 1)),
+              );
+              const sideShare = deltExercises.length
+                ? deltExercises.length / (deltExercises.length + rearExercises.length || 1)
+                : 0;
+              return (
+                <div key="shoulders" className="contents">
+                  {renderTargetCard({
+                    ...stat,
+                    key: "deltoids",
+                    sets: Math.round(stat.sets * (1 - sideShare)),
+                    soreness: Math.round(stat.soreness * (1 - sideShare)),
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => setSelected("deltoids")}
+                    className="muscle-target-card text-left"
+                  >
+                    <MiniMap load={balanceLoad} selected="deltoids" />
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="text-xs font-bold">Side delts</span>
+                      <span className="muscle-status">
+                        {Math.round(stat.soreness * sideShare)}%
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-primary/8">
+                      <span
+                        className="block h-full"
+                        style={{
+                          width: `${Math.max(4, stat.soreness * sideShare)}%`,
+                          background: heatColor(stat.level),
+                        }}
+                      />
+                    </div>
+                    <p className="mt-1 text-[8px] uppercase tracking-[0.14em] text-muted-foreground">
+                      {deltExercises.length} logged sets
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelected("deltoids")}
+                    className="muscle-target-card text-left"
+                  >
+                    <MiniMap load={balanceLoad} selected="deltoids" />
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="text-xs font-bold">Rear delts</span>
+                      <span className="muscle-status">
+                        {Math.round(stat.soreness * (1 - sideShare))}%
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-primary/8">
+                      <span
+                        className="block h-full"
+                        style={{
+                          width: `${Math.max(4, stat.soreness * (1 - sideShare))}%`,
+                          background: heatColor(stat.level),
+                        }}
+                      />
+                    </div>
+                    <p className="mt-1 text-[8px] uppercase tracking-[0.14em] text-muted-foreground">
+                      {rearExercises.length} logged sets
+                    </p>
+                  </button>
+                </div>
+              );
+            })}
           </div>
           {selectedStat ? (
             <div className="muscle-selected-detail mt-3 rounded-2xl px-3 py-3">

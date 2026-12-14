@@ -15,3 +15,6 @@ android/*.jks
 *.p12
 .env
 .env.*
+
+# Generated Capacitor/Gradle plugin build output
+android/capacitor-cordova-android-plugins/build/

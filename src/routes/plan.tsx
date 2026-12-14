@@ -45,7 +45,12 @@ export const Route = createFileRoute("/plan")({
 });
 
 function PlanPage() {
-  const { data, updatePlan } = useGym();
+  const { data, updatePlan, createPlan, selectPlan, renamePlan, deletePlan } = useGym();
+  const plans = data.plans ?? [
+    { id: data.activePlanId ?? "default", name: "Standard split", plan: data.plan },
+  ];
+  const activePlan = plans.find((item) => item.id === data.activePlanId) ??
+    plans[0] ?? { id: "default", name: "Standard split", plan: data.plan };
   const [day, setDay] = useState(() => new Date().getDay());
   const [showCoach, setShowCoach] = useState(false);
   const split = getSplit(data.plan, day);
@@ -81,7 +86,7 @@ function PlanPage() {
     <AppShell>
       <PageHeader
         title="Split Builder"
-        subtitle="Auto-synced to your calendar"
+        subtitle={`Editing: ${activePlan.name} · auto-synced to your calendar`}
         right={
           <button
             type="button"
@@ -106,6 +111,84 @@ function PlanPage() {
           onApplyWorkout={applyCoachWorkout}
         />
       ) : null}
+
+      <section className="glass mb-4 space-y-3 rounded-3xl p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">
+              Saved weekly splits
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Switch schedules anytime; each keeps its own 7-day plan.
+            </p>
+            {data.activeSession ? (
+              <p className="mt-1 text-xs text-destructive">
+                Finish or cancel the current workout before switching splits.
+              </p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const name = window.prompt("Name this new split", "Vacation split");
+              if (name === null) return;
+              const id = createPlan(name, data.plan);
+              selectPlan(id);
+              setDay(new Date().getDay());
+              toast.success("New split created from your current plan.");
+            }}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full crimson-fill px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-primary-foreground"
+          >
+            <Plus className="h-3.5 w-3.5" /> New split
+          </button>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {plans.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                if (item.id !== activePlan.id) {
+                  selectPlan(item.id);
+                  setDay(new Date().getDay());
+                  toast.success(`Switched to ${item.name}.`);
+                }
+              }}
+              disabled={Boolean(data.activeSession)}
+              className={`shrink-0 rounded-full px-3 py-2 text-xs font-semibold disabled:opacity-40 ${item.id === activePlan.id ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}
+              aria-pressed={item.id === activePlan.id}
+            >
+              {item.name}
+              {item.id === activePlan.id ? " · Active" : ""}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const name = window.prompt("Rename this split", activePlan.name);
+              if (name?.trim()) renamePlan(activePlan.id, name);
+            }}
+            className="rounded-xl bg-secondary px-3 py-2 text-xs font-medium"
+          >
+            Rename
+          </button>
+          <button
+            type="button"
+            disabled={plans.length <= 1}
+            onClick={() => {
+              if (window.confirm(`Delete “${activePlan.name}”?`)) {
+                deletePlan(activePlan.id);
+                toast.success("Split deleted.");
+              }
+            }}
+            className="rounded-xl bg-secondary px-3 py-2 text-xs font-medium text-destructive disabled:opacity-40"
+          >
+            Delete active
+          </button>
+        </div>
+      </section>
 
       <div className="mb-5 flex gap-2">
         {WEEKDAYS_SHORT.map((d, i) => (
